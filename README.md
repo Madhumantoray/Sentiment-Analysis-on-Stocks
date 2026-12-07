@@ -356,3 +356,7 @@ $env:STOCK_DB_URL="sqlite:///D:/StockResearch/backend/database/stocks.db"
 ```
 
 Defaults are suitable for local development.
+
+## Disclaimer
+
+This is a research and learning project. Nothing it produces is financial advice.
