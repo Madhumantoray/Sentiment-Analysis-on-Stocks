@@ -76,11 +76,15 @@ Research:
 ## Project Structure
 
 ```txt
-StockResearch/
+Sentiment-Analysis-on-Stocks/
 ├── backend/
 │   ├── main.py                           # FastAPI app + API routes
 │   ├── security.py                       # CORS, rate limiting, headers
 │   ├── requirements.txt
+│   ├── requirements-dev.txt              # Test tooling (pytest, httpx)
+│   ├── pytest.ini
+│   │
+│   ├── tests/                            # pytest suite (temp SQLite DB)
 │   │
 │   ├── database/
 │   │   ├── __init__.py                   # Package exports
@@ -169,6 +173,19 @@ The first sentiment request may be slow because `ProsusAI/finbert` needs to down
 
 Then open: http://localhost:3000
 
+## Tests
+
+The backend test suite covers the trading calendar, headline cleaning and
+aggregation, forward/abnormal return maths, the storage helpers and the API
+routes. It runs against a temporary SQLite database, so it never touches
+`backend/database/stocks.db`.
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ## Database Setup
 
 The SQLite database is created automatically when the backend starts (via the FastAPI lifespan handler). No manual setup required.
@@ -221,22 +238,28 @@ Recommended: run daily at 16:30 IST (after NSE market close).
 
 Research notebooks are Jupytext-compatible `.py` files in `backend/research/`.
 
+Both scripts find the backend package from their own location, so they work
+from the `backend` directory or the repository root. Figures are written to
+the current directory as PNG files.
+
 ### Option 1: Run as Python scripts
 
-```powershell
-cd D:\StockResearch\backend
-venv\Scripts\python research\correlation_analysis.py
-venv\Scripts\python research\event_study.py
+```bash
+cd backend
+python research/correlation_analysis.py
+python research/event_study.py
 ```
+
+On Windows, replace `python` with `venv\Scripts\python`.
 
 ### Option 2: Open in Jupyter
 
-```powershell
-cd D:\StockResearch\backend
-venv\Scripts\pip install jupyter
-venv\Scripts\jupytext --to notebook research\correlation_analysis.py
-venv\Scripts\jupytext --to notebook research\event_study.py
-venv\Scripts\jupyter notebook research\
+```bash
+cd backend
+pip install jupyter
+jupytext --to notebook research/correlation_analysis.py
+jupytext --to notebook research/event_study.py
+jupyter notebook research/
 ```
 
 ### Correlation Analysis
@@ -347,13 +370,17 @@ Notes:
 
 ## Backend Configuration
 
-Optional environment variables:
+Optional environment variables, also listed in `backend/.env.example`:
 
-```powershell
-$env:STOCK_API_ALLOWED_ORIGINS="http://localhost:3000,http://127.0.0.1:3000"
-$env:STOCK_API_RATE_LIMIT_PER_MINUTE="120"
-$env:STOCK_DB_URL="sqlite:///D:/StockResearch/backend/database/stocks.db"
+```bash
+export STOCK_API_ALLOWED_ORIGINS="http://localhost:3000,http://127.0.0.1:3000"
+export STOCK_API_RATE_LIMIT_PER_MINUTE="120"
+export STOCK_DB_URL="sqlite:///backend/database/stocks.db"
 ```
+
+On Windows PowerShell use `$env:NAME="value"` instead. The frontend reads
+`NEXT_PUBLIC_API_BASE_URL` from `frontend/.env.local` (see
+`frontend/.env.example`).
 
 Defaults are suitable for local development.
 

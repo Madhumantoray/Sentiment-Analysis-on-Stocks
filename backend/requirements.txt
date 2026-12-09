@@ -1,3 +1,11 @@
+# Runtime dependencies for the backend.
+#
+# Most entries are pinned to the versions the project was built and tested
+# with. feedparser, jupytext, matplotlib, plotly, scipy, sqlalchemy,
+# statsmodels, torch and transformers are deliberately left unpinned: the
+# newest releases of several of them require a newer Python than the project
+# targets, so a hard pin would break installs on other machines.
+
 annotated-doc==0.0.4
 annotated-types==0.7.0
 anyio==4.13.0
