@@ -81,7 +81,7 @@ Sentiment-Analysis-on-Stocks/
 │   ├── main.py                           # FastAPI app + API routes
 │   ├── security.py                       # CORS, rate limiting, headers
 │   ├── requirements.txt
-│   ├── requirements-dev.txt              # Test tooling (pytest, httpx)
+│   ├── requirements-test.txt             # Pinned subset used by the tests
 │   ├── pytest.ini
 │   │
 │   ├── tests/                            # pytest suite (temp SQLite DB)
@@ -127,6 +127,10 @@ Sentiment-Analysis-on-Stocks/
 │   ├── public/
 │   ├── package.json
 │   └── package-lock.json
+│
+├── .github/
+│   └── workflows/
+│       └── ci.yml                        # Backend tests + frontend lint/build
 │
 ├── README.md
 └── PROGRESS.md
@@ -176,14 +180,37 @@ Then open: http://localhost:3000
 ## Tests
 
 The backend test suite covers the trading calendar, headline cleaning and
-aggregation, forward/abnormal return maths, the storage helpers and the API
-routes. It runs against a temporary SQLite database, so it never touches
-`backend/database/stocks.db`.
+aggregation, forward/abnormal return maths, the storage helpers, the
+collection scripts, the research builder and the API routes. It runs against
+a temporary SQLite database, so it never touches `backend/database/stocks.db`.
 
 ```bash
 cd backend
-pip install -r requirements-dev.txt
+pip install -r requirements-test.txt
 python -m pytest
+```
+
+`requirements-test.txt` is a lean, pinned subset of the runtime dependencies:
+the tests mock the network and FinBERT, so `torch` and `transformers` are not
+needed to run them. Python 3.12 is what the suite is verified against;
+`requirements.txt` (the full runtime, including FinBERT) is only needed to run
+the API itself.
+
+## Continuous Integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull
+request:
+
+- **Backend tests** - Python 3.12, installs `backend/requirements-test.txt`,
+  runs `python -m pytest`.
+- **Frontend lint and build** - Node 22, `npm ci`, `npm run lint`,
+  `npm run build`.
+
+To run the same checks locally before pushing:
+
+```bash
+cd backend && pip install -r requirements-test.txt && python -m pytest
+cd frontend && npm ci && npm run lint && npm run build
 ```
 
 ## Database Setup

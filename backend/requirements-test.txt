@@ -1,0 +1,14 @@
+# Everything the pytest suite imports, pinned to the versions it was
+# verified against on Python 3.12.  The runtime requirements.txt also pulls
+# torch and transformers (about 2 GB of wheels); the tests never load the
+# FinBERT model, so CI installs this file instead.
+fastapi==0.136.3
+feedparser==6.0.14
+httpx==0.28.1
+numpy==2.4.6
+pandas==3.0.3
+pytest==9.2.0
+scipy==1.18.1
+sqlalchemy==2.1.10
+ta==0.11.0
+yfinance==1.4.0
