@@ -32,7 +32,10 @@
 import sys
 from pathlib import Path
 
-BACKEND_DIR = str(Path().resolve().parent)
+# Ensure the backend directory (this notebook's parent) is importable,
+# whether the notebook is run from backend/ or from the repo root.
+NOTEBOOK_PATH = Path(globals().get("__file__", "research/notebook.py")).resolve()
+BACKEND_DIR = str(NOTEBOOK_PATH.parent.parent)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 

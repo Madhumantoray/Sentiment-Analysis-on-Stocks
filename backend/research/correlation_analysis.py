@@ -33,8 +33,10 @@
 import sys
 from pathlib import Path
 
-# Ensure backend is on path
-BACKEND_DIR = str(Path().resolve().parent)
+# Ensure the backend directory (this notebook's parent) is importable,
+# whether the notebook is run from backend/ or from the repo root.
+NOTEBOOK_PATH = Path(globals().get("__file__", "research/notebook.py")).resolve()
+BACKEND_DIR = str(NOTEBOOK_PATH.parent.parent)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
@@ -272,22 +274,32 @@ plt.show()
 
 # %%
 # Split sentiment into terciles and compare return distributions
-df_valid = df[["sentiment_score", "future_return_7d"]].dropna()
+df_valid = df[["sentiment_score", "future_return_7d"]].dropna().copy()
 
 if len(df_valid) >= 9:
+    # Many headlines score exactly 0 (neutral), so the quantile edges can
+    # repeat and qcut refuses to bin.  Drop the duplicate edges and use
+    # whichever groups the data actually supports.
     df_valid["sentiment_tercile"] = pd.qcut(
-        df_valid["sentiment_score"], q=3,
-        labels=["Negative", "Neutral", "Positive"],
+        df_valid["sentiment_score"], q=3, labels=False, duplicates="drop",
     )
+    groups = sorted(df_valid["sentiment_tercile"].dropna().unique())
+    labels_by_group = {
+        groups[0]: "Negative",
+        groups[-1]: "Positive",
+    }
+    if len(groups) == 3:
+        labels_by_group[groups[1]] = "Neutral"
 
     fig, ax = plt.subplots(figsize=(10, 6))
     colors = {"Negative": "#F44336", "Neutral": "#FFC107", "Positive": "#4CAF50"}
 
-    for tercile in ["Negative", "Neutral", "Positive"]:
-        subset = df_valid[df_valid["sentiment_tercile"] == tercile]["future_return_7d"]
+    for group in groups:
+        tercile = labels_by_group.get(group, f"Group {int(group) + 1}")
+        subset = df_valid[df_valid["sentiment_tercile"] == group]["future_return_7d"]
         ax.hist(
             subset, bins=30, alpha=0.5, label=f"{tercile} (n={len(subset)})",
-            color=colors[tercile], edgecolor="black",
+            color=colors.get(tercile, "#607D8B"), edgecolor="black",
         )
 
     ax.set_title("7-Day Return Distribution by Sentiment Tercile", fontsize=14)
