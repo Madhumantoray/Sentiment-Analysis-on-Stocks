@@ -32,6 +32,9 @@ import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
+
+from sqlalchemy.exc import IntegrityError
 
 # Ensure the backend directory is on sys.path when run directly.
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
@@ -42,11 +45,82 @@ from scripts.config import SYMBOLS, setup_logging
 from database import init_db, NewsSentiment
 from database.database import get_db
 from services.cleaning_service import clean_headline
-from services.data_quality import deduplicate_headlines, normalize_to_ist
+from services.data_quality import deduplicate_headlines
 from services.finbert_service import analyze_sentiment
 from services.news_service import fetch_news_headlines
 
 logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Storage helpers
+# ---------------------------------------------------------------------------
+
+def parse_published_at(value) -> Optional[datetime]:
+    """Normalise a publication timestamp to a naive UTC datetime.
+
+    ``NewsSentiment.published_at`` is stored without an offset (SQLite drops
+    it), so every write goes through here and lands on the same naive-UTC
+    representation that reads produce.  Returns None when the value cannot be
+    parsed, so the caller can skip the row instead of inventing a timestamp.
+    """
+    if isinstance(value, datetime):
+        moment = value
+    elif isinstance(value, str) and value.strip():
+        text = value.strip()
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        try:
+            moment = datetime.fromisoformat(text)
+        except ValueError:
+            logger.warning("Unparseable publication date %r", value)
+            return None
+    else:
+        logger.warning("Missing publication date %r", value)
+        return None
+
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+
+    return moment.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def store_scored_articles(db, symbol: str, articles: list[dict], scored: list[dict]) -> dict:
+    """Insert scored headlines, skipping ones already stored.
+
+    Each row is written inside its own savepoint so a duplicate (blocked by
+    the unique constraint on symbol/headline/published_at) rolls back alone
+    and the rest of the batch is still committed in a single transaction.
+    """
+    stats = {"inserted": 0, "skipped": 0}
+
+    for article, score in zip(articles, scored):
+        published_at = parse_published_at(article.get("published_date"))
+        if published_at is None:
+            stats["skipped"] += 1
+            continue
+
+        try:
+            with db.begin_nested():
+                db.add(
+                    NewsSentiment(
+                        symbol=symbol,
+                        headline=article["headline"],
+                        cleaned_headline=article.get("cleaned_headline"),
+                        source=article.get("source", "google_news_rss"),
+                        published_at=published_at,
+                        sentiment_label=score.get("label"),
+                        sentiment_confidence=score.get("confidence"),
+                        sentiment_score=score.get("sentiment_score"),
+                    )
+                )
+        except IntegrityError:
+            stats["skipped"] += 1
+        else:
+            stats["inserted"] += 1
+
+    db.commit()
+    return stats
 
 
 # ---------------------------------------------------------------------------
@@ -161,33 +235,10 @@ def collect_for_symbol(symbol: str) -> dict:
 
     # --- 6. Store into database -------------------------------------------
     with get_db() as db:
-        for article, score in zip(cleaned_articles, scored):
-            try:
-                pub_date_str = article.get("published_date", "")
-                try:
-                    pub_dt = datetime.fromisoformat(pub_date_str).replace(
-                        tzinfo=timezone.utc
-                    )
-                except (ValueError, TypeError):
-                    pub_dt = datetime.now(timezone.utc)
+        store_stats = store_scored_articles(db, symbol, cleaned_articles, scored)
 
-                row = NewsSentiment(
-                    symbol=symbol,
-                    headline=article["headline"],
-                    cleaned_headline=article.get("cleaned_headline"),
-                    source=article.get("source", "google_news_rss"),
-                    published_at=pub_dt,
-                    sentiment_label=score.get("label"),
-                    sentiment_confidence=score.get("confidence"),
-                    sentiment_score=score.get("sentiment_score"),
-                )
-                db.add(row)
-                db.commit()
-                stats["inserted"] += 1
-
-            except Exception:
-                db.rollback()
-                stats["skipped"] += 1
+    stats["inserted"] = store_stats["inserted"]
+    stats["skipped"] = store_stats["skipped"]
 
     return stats
 

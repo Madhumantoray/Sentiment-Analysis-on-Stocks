@@ -1,11 +1,12 @@
 """Tests for the collection scripts' database writes."""
 
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import pytest
 
-from database.models import StockPrice
+from database.models import NewsSentiment, StockPrice
+from scripts.collect_news import parse_published_at, store_scored_articles
 from scripts.collect_stock_data import store_prices
 
 
@@ -58,3 +59,40 @@ def test_store_prices_skips_a_duplicate_symbol_and_date(db):
     assert first == {"inserted": 1, "skipped": 0}
     assert second == {"inserted": 0, "skipped": 1}
     assert db.query(StockPrice).count() == 1
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("2026-12-09T10:00:00Z", datetime(2026, 12, 9, 10, 0)),
+        ("2026-12-09T15:30:00+05:30", datetime(2026, 12, 9, 10, 0)),
+        ("2026-12-09T10:00:00", datetime(2026, 12, 9, 10, 0)),
+        (datetime(2026, 12, 9, 10, 0), datetime(2026, 12, 9, 10, 0)),
+        ("not-a-date", None),
+        (None, None),
+    ],
+)
+def test_parse_published_at_normalises_to_naive_utc(raw, expected):
+    assert parse_published_at(raw) == expected
+
+
+def test_store_scored_articles_skips_duplicates_and_bad_dates(db):
+    articles = [
+        {"headline": "Reliance Q2 profit rises", "published_date": "2026-12-09T10:00:00Z"},
+        {"headline": "Reliance Q2 profit rises", "published_date": "2026-12-09T10:00:00Z"},
+        {"headline": "Undated headline", "published_date": "not-a-date"},
+    ]
+    scored = [
+        {"label": "positive", "confidence": 0.9, "sentiment_score": 0.9},
+        {"label": "positive", "confidence": 0.9, "sentiment_score": 0.9},
+        {"label": "neutral", "confidence": 0.5, "sentiment_score": 0.0},
+    ]
+
+    stats = store_scored_articles(db, "RELIANCE.NS", articles, scored)
+
+    assert stats == {"inserted": 1, "skipped": 2}
+
+    stored = db.query(NewsSentiment).one()
+    assert stored.headline == "Reliance Q2 profit rises"
+    assert stored.published_at == datetime(2026, 12, 9, 10, 0)
+    assert stored.sentiment_label == "positive"
