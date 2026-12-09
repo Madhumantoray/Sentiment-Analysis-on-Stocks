@@ -125,7 +125,13 @@ def add_indicators(df: pd.DataFrame) -> pd.DataFrame:
     indicator_frame["MACD_SIGNAL"] = macd.macd_signal()
     indicator_frame["MACD_DIFF"] = macd.macd_diff()
 
-    for column in INDICATOR_COLUMNS:
-        indicator_frame[column] = indicator_frame[column].fillna(0)
+    # The indicator warm-up period has no value yet.  Report those rows as
+    # null instead of 0, because an RSI of 0 reads as a real (extreme)
+    # reading and would skew anything computed from the series.
+    indicator_frame[INDICATOR_COLUMNS] = (
+        indicator_frame[INDICATOR_COLUMNS]
+        .astype(object)
+        .where(indicator_frame[INDICATOR_COLUMNS].notna(), None)
+    )
 
     return indicator_frame

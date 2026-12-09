@@ -19,9 +19,11 @@ import logging
 import sys
 from datetime import date
 from pathlib import Path
+from typing import Optional
 
 import pandas as pd
 import yfinance as yf
+from sqlalchemy.exc import IntegrityError
 from ta.momentum import RSIIndicator
 from ta.trend import MACD as MACDIndicator
 
@@ -111,11 +113,27 @@ def add_indicators(df: pd.DataFrame) -> pd.DataFrame:
 # Database storage
 # ---------------------------------------------------------------------------
 
+def _as_float(value) -> Optional[float]:
+    """Return *value* as a float, or None when it is missing (NaN/None)."""
+    if value is None or pd.isna(value):
+        return None
+    return float(value)
+
+
+def _as_int(value) -> Optional[int]:
+    """Return *value* as an int, or None when it is missing (NaN/None)."""
+    if value is None or pd.isna(value):
+        return None
+    return int(value)
+
+
 def store_prices(symbol: str, df: pd.DataFrame) -> dict:
     """Store price rows into the ``stock_prices`` table.
 
-    Existing rows (same symbol + date) are silently skipped via the
-    unique constraint, making this safe for repeated runs.
+    Existing rows (same symbol + date) are skipped via the unique
+    constraint, making this safe for repeated runs.  Missing values are
+    stored as NULL rather than 0 so they cannot be mistaken for real
+    prices or indicator readings.
 
     Returns a dict with ``inserted`` and ``skipped`` counts.
     """
@@ -124,25 +142,28 @@ def store_prices(symbol: str, df: pd.DataFrame) -> dict:
     with get_db() as db:
         for _, row in df.iterrows():
             try:
-                price = StockPrice(
-                    symbol=symbol,
-                    date=row["date"],
-                    open=float(row.get("open", 0) or 0),
-                    high=float(row.get("high", 0) or 0),
-                    low=float(row.get("low", 0) or 0),
-                    close=float(row.get("close", 0) or 0),
-                    volume=int(row.get("volume", 0) or 0),
-                    rsi=float(row.get("rsi", 0) or 0),
-                    macd=float(row.get("macd", 0) or 0),
-                    macd_signal=float(row.get("macd_signal", 0) or 0),
-                    macd_histogram=float(row.get("macd_histogram", 0) or 0),
-                )
-                db.add(price)
-                db.commit()
-                stats["inserted"] += 1
-            except Exception:
-                db.rollback()
+                with db.begin_nested():
+                    db.add(
+                        StockPrice(
+                            symbol=symbol,
+                            date=row["date"],
+                            open=_as_float(row.get("open")),
+                            high=_as_float(row.get("high")),
+                            low=_as_float(row.get("low")),
+                            close=_as_float(row.get("close")),
+                            volume=_as_int(row.get("volume")),
+                            rsi=_as_float(row.get("rsi")),
+                            macd=_as_float(row.get("macd")),
+                            macd_signal=_as_float(row.get("macd_signal")),
+                            macd_histogram=_as_float(row.get("macd_histogram")),
+                        )
+                    )
+            except IntegrityError:
                 stats["skipped"] += 1
+            else:
+                stats["inserted"] += 1
+
+        db.commit()
 
     return stats
 
