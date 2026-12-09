@@ -1,4 +1,3 @@
-import re
 from datetime import date
 from typing import Optional
 
@@ -6,6 +5,11 @@ import pandas as pd
 import yfinance as yf
 from ta.momentum import RSIIndicator
 from ta.trend import MACD
+
+try:
+    from backend.services.validation import to_db_symbol, validate_symbol
+except ModuleNotFoundError:
+    from services.validation import to_db_symbol, validate_symbol
 
 TIMEFRAME_MAP = {
     "1D": "1d",
@@ -18,7 +22,6 @@ TIMEFRAME_MAP = {
 }
 
 INDICATOR_COLUMNS = ["RSI", "MACD", "MACD_SIGNAL", "MACD_DIFF"]
-SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.-]{1,20}$")
 
 
 def get_stock_records(
@@ -42,10 +45,7 @@ def get_stock_records(
 
 
 def normalize_nse_symbol(symbol: str) -> str:
-    symbol = symbol.strip().upper()
-    if not symbol.endswith(".NS"):
-        symbol += ".NS"
-    return symbol
+    return to_db_symbol(symbol)
 
 
 def validate_inputs(
@@ -54,9 +54,7 @@ def validate_inputs(
     start: Optional[str],
     end: Optional[str],
 ) -> None:
-    normalized_symbol = symbol.strip().upper()
-    if not SYMBOL_PATTERN.fullmatch(normalized_symbol):
-        raise ValueError("Invalid symbol")
+    validate_symbol(symbol)
 
     if timeframe not in TIMEFRAME_MAP:
         raise ValueError("Invalid timeframe")

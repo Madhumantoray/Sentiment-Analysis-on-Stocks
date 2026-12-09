@@ -1,5 +1,4 @@
 import logging
-import re
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -24,20 +23,20 @@ except ModuleNotFoundError:
 try:
     from backend.services.stock_data import get_stock_records
     from backend.services.sentiment_service import get_sentiment_records
+    from backend.services.validation import to_db_symbol
 except ModuleNotFoundError:
     from services.stock_data import get_stock_records
     from services.sentiment_service import get_sentiment_records
+    from services.validation import to_db_symbol
 
 try:
-    from backend.database import init_db, ResearchMetric
+    from backend.database import NewsSentiment, ResearchMetric, StockPrice, init_db
     from backend.database.database import get_db
 except ModuleNotFoundError:
-    from database import init_db, ResearchMetric
+    from database import NewsSentiment, ResearchMetric, StockPrice, init_db
     from database.database import get_db
 
 logger = logging.getLogger(__name__)
-
-SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.-]{1,20}$")
 
 
 # ---------------------------------------------------------------------------
@@ -63,6 +62,14 @@ app.add_middleware(
 )
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RateLimitMiddleware, requests_per_minute=get_rate_limit())
+
+
+def _db_symbol(symbol: str) -> Optional[str]:
+    """Return the database key for a symbol, or None when it is invalid."""
+    try:
+        return to_db_symbol(symbol)
+    except ValueError:
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -108,25 +115,19 @@ def get_sentiment(symbol: str):
         return {"error": f"Unable to import sentiment dependency: {exc}"}
     except RuntimeError as exc:
         return {"error": str(exc)}
-    except Exception as exc:
+    except Exception:
         logger.exception("Sentiment analysis failed for symbol %s", symbol)
         return {"error": "Unable to analyze sentiment"}
+
 
 @app.get("/news/{symbol}")
 def get_news(symbol: str):
     """Return raw news headlines with FinBERT sentiment from the database."""
-    normalized = symbol.strip().upper()
-    if not SYMBOL_PATTERN.fullmatch(normalized):
+    db_symbol = _db_symbol(symbol)
+    if db_symbol is None:
         return {"error": "Invalid symbol"}
 
-    db_symbol = f"{normalized}.NS" if not normalized.endswith(".NS") else normalized
-
     try:
-        try:
-            from backend.database.models import NewsSentiment
-        except ModuleNotFoundError:
-            from database.models import NewsSentiment
-
         with get_db() as db:
             rows = (
                 db.query(NewsSentiment)
@@ -162,12 +163,9 @@ def get_news(symbol: str):
 def get_research_metrics(symbol: str):
     """Return computed research metrics (forward returns, abnormal returns)
     from the database for a given symbol."""
-    normalized = symbol.strip().upper()
-    if not SYMBOL_PATTERN.fullmatch(normalized):
+    db_symbol = _db_symbol(symbol)
+    if db_symbol is None:
         return {"error": "Invalid symbol"}
-
-    # Append .NS for NSE symbols if not already present
-    db_symbol = f"{normalized}.NS" if not normalized.endswith(".NS") else normalized
 
     try:
         with get_db() as db:
@@ -194,7 +192,7 @@ def get_research_metrics(symbol: str):
                 }
                 for r in rows
             ]
-    except Exception as exc:
+    except Exception:
         logger.exception("Research metrics query failed for %s", symbol)
         return {"error": "Unable to fetch research metrics"}
 
@@ -234,7 +232,7 @@ def get_correlation_summary():
         }
     except ImportError:
         return {"error": "scipy is required for correlation analysis"}
-    except Exception as exc:
+    except Exception:
         logger.exception("Correlation analysis failed")
         return {"error": "Unable to compute correlations"}
 
@@ -243,27 +241,13 @@ def get_correlation_summary():
 def get_pipeline_status():
     """Return counts of records in each research table."""
     try:
-        try:
-            from backend.database.models import NewsSentiment, StockPrice
-        except ModuleNotFoundError:
-            from database.models import NewsSentiment, StockPrice
-
         with get_db() as db:
             news_count = db.query(NewsSentiment).count()
             price_count = db.query(StockPrice).count()
             metric_count = db.query(ResearchMetric).count()
 
-            # Get unique symbols
-            news_symbols = (
-                db.query(NewsSentiment.symbol)
-                .distinct()
-                .all()
-            )
-            price_symbols = (
-                db.query(StockPrice.symbol)
-                .distinct()
-                .all()
-            )
+            news_symbols = db.query(NewsSentiment.symbol).distinct().all()
+            price_symbols = db.query(StockPrice.symbol).distinct().all()
 
         return {
             "news_sentiment": {
@@ -278,6 +262,6 @@ def get_pipeline_status():
                 "total_records": metric_count,
             },
         }
-    except Exception as exc:
+    except Exception:
         logger.exception("Pipeline status query failed")
         return {"error": "Unable to query pipeline status"}
