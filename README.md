@@ -140,6 +140,9 @@ Sentiment-Analysis-on-Stocks/
 
 ### Backend
 
+Python 3.11 or newer is required: `pandas` and `numpy` are pinned to releases
+that need it (CI runs the suite on 3.12).
+
 1. Open your terminal and navigate to the backend folder:
    ```powershell
    cd backend
@@ -166,7 +169,7 @@ The first sentiment request may be slow because `ProsusAI/finbert` needs to down
    ```powershell
    cd frontend
    ```
-2. Install dependencies (Node.js required):
+2. Install dependencies (Node.js 22 or newer):
    ```powershell
    npm install
    ```
