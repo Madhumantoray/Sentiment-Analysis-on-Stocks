@@ -1,3 +1,5 @@
+[![CI](https://github.com/Madhumantoray/Sentiment-Analysis-on-Stocks/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Madhumantoray/Sentiment-Analysis-on-Stocks/actions/workflows/ci.yml)
+
 # Stock Research Dashboard
 
 A full-stack quantitative stock research platform for NSE equities. Combines price action, volume, technical indicators, NLP-based sentiment analysis, and behavioral finance research infrastructure.
