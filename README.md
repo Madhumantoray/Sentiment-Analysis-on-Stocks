@@ -377,6 +377,11 @@ Sentiment:
 GET /sentiment/{symbol}
 ```
 
+News headlines with their FinBERT scores, newest first, up to 75 rows:
+```
+GET /news/{symbol}
+```
+
 ### Research Endpoints (New)
 
 Research metrics:
