@@ -4,6 +4,16 @@
 
 A full-stack quantitative stock research platform for NSE equities. Combines price action, volume, technical indicators, NLP-based sentiment analysis, and behavioral finance research infrastructure.
 
+## At a glance
+
+| | |
+|---|---|
+| What it is | Research dashboard for NSE equities: prices, RSI/MACD, FinBERT news sentiment and event studies |
+| Backend | FastAPI, SQLAlchemy over SQLite, yfinance, pandas + ta, FinBERT via transformers |
+| Frontend | Next.js, React, Tailwind, Lightweight Charts |
+| Tests | pytest suite on a temporary database, run by GitHub Actions on every push |
+| Run it | `cd backend && pip install -r requirements.txt && uvicorn main:app --reload`, then `cd frontend && npm install && npm run dev` |
+
 ## Tech Stack
 
 Frontend:
@@ -116,8 +126,6 @@ Sentiment-Analysis-on-Stocks/
 │   │   ├── correlation_analysis.py       # Correlation notebook
 │   │   └── event_study.py                # Event study notebook
 │   │
-│   └── venv/
-│
 ├── frontend/
 │   ├── app/
 │   │   ├── components/
@@ -359,7 +367,7 @@ Benchmark: Nifty 50 (^NSEI)
 
 ## API
 
-### Existing Endpoints
+### Market, sentiment and news endpoints
 
 Health:
 ```
@@ -382,7 +390,7 @@ News headlines with their FinBERT scores, newest first, up to 75 rows:
 GET /news/{symbol}
 ```
 
-### Research Endpoints (New)
+### Research endpoints
 
 Research metrics:
 ```
