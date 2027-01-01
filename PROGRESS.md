@@ -181,8 +181,8 @@ Completed:
   - Group statistics: mean returns, volatility, observation counts
   - Box plots by sentiment group
   - Mean return comparison with error bars
-  - Cumulative return plots over event windows
-  - Cumulative abnormal return (CAR) plots
+  - Mean forward return plots at 1, 3, 7 and 30 days
+  - Mean abnormal return plots (market-adjusted, 1 and 7 days)
   - Welch's t-tests, Mann-Whitney U tests
   - Cohen's d effect sizes
   - 95% confidence intervals
