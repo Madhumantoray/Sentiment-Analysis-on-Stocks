@@ -316,7 +316,7 @@ Analyses the relationship between FinBERT sentiment and future returns:
 Tests the core behavioral finance hypothesis:
 - Event classification (strong negative / neutral / strong positive)
 - Box plots and mean return comparisons
-- Cumulative abnormal return (CAR) plots
+- Mean forward return charts by horizon (1, 3, 7 and 30 days)
 - Welch's t-tests, Mann-Whitney U tests
 - Cohen's d effect sizes and 95% confidence intervals
 
