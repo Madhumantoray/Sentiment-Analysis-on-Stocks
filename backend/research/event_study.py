@@ -22,7 +22,7 @@
 # **Methodology:**
 # 1. Classify each sentiment day into Strong Negative, Neutral, or Strong Positive
 # 2. Compare subsequent returns across groups
-# 3. Compute cumulative abnormal returns (CAR) over event windows
+# 3. Compare mean forward returns at 1, 3, 7 and 30 days after the event
 # 4. Perform statistical tests for significance
 
 # %% [markdown]
@@ -296,10 +296,13 @@ test_df = pd.DataFrame(test_results)
 test_df
 
 # %% [markdown]
-# ## 7. Cumulative Abnormal Returns (CAR)
+# ## 7. Mean Forward Returns by Horizon
 
 # %%
-# Compute CAR for each group over windows [0, 1, 3, 7, 30]
+# Mean forward return for each group at each horizon. Each point is the
+# average future_return_Nd from the event day, so the points are independent
+# measurements at four horizons, not a running total: the line between them is
+# a reading aid, not a path the money took.
 windows = [0, 1, 3, 7, 30]
 return_map = {
     0: None,  # baseline
@@ -313,36 +316,36 @@ fig, ax = plt.subplots(figsize=(12, 6))
 
 for group in research_groups:
     group_df = df_groups[df_groups["sentiment_group"] == group]
-    car_values = [0]  # starts at 0 on event day
+    mean_returns = [0]  # the event day itself is the baseline
 
     for w in windows[1:]:
         col = return_map[w]
         mean_return = group_df[col].dropna().mean() if col else 0
-        car_values.append(mean_return if not np.isnan(mean_return) else 0)
+        mean_returns.append(mean_return if not np.isnan(mean_return) else 0)
 
     ax.plot(
-        windows, car_values,
+        windows, mean_returns,
         marker="o", linewidth=2, markersize=8,
         label=group, color=colors[group],
     )
 
 ax.set_xlabel("Trading Days After Event", fontsize=12)
-ax.set_ylabel("Cumulative Return", fontsize=12)
-ax.set_title("Cumulative Returns by Sentiment Group", fontsize=14)
+ax.set_ylabel("Mean Forward Return", fontsize=12)
+ax.set_title("Mean Forward Return by Sentiment Group", fontsize=14)
 ax.legend(fontsize=11)
 ax.grid(True, alpha=0.3)
 ax.axhline(0, color="black", linestyle="--", alpha=0.5)
 ax.set_xticks(windows)
 
 plt.tight_layout()
-plt.savefig("cumulative_returns.png", bbox_inches="tight")
+plt.savefig("forward_returns_by_horizon.png", bbox_inches="tight")
 plt.show()
 
 # %% [markdown]
 # ## 8. Abnormal Return Analysis
 
 # %%
-# Cumulative Abnormal Returns (market-adjusted)
+# Mean market-adjusted abnormal return per group at each horizon
 fig, ax = plt.subplots(figsize=(12, 6))
 
 abn_map = {1: "abnormal_return_1d", 7: "abnormal_return_7d"}
@@ -350,32 +353,32 @@ abn_windows = [0, 1, 7]
 
 for group in research_groups:
     group_df = df_groups[df_groups["sentiment_group"] == group]
-    car_values = [0]
+    mean_returns = [0]
 
     for w in abn_windows[1:]:
         col = abn_map.get(w)
         if col:
             mean_abn = group_df[col].dropna().mean()
-            car_values.append(mean_abn if not np.isnan(mean_abn) else 0)
+            mean_returns.append(mean_abn if not np.isnan(mean_abn) else 0)
         else:
-            car_values.append(0)
+            mean_returns.append(0)
 
     ax.plot(
-        abn_windows, car_values,
+        abn_windows, mean_returns,
         marker="s", linewidth=2, markersize=8,
         label=group, color=colors[group],
     )
 
 ax.set_xlabel("Trading Days After Event", fontsize=12)
-ax.set_ylabel("Cumulative Abnormal Return", fontsize=12)
-ax.set_title("Cumulative Abnormal Returns (Market-Adjusted)", fontsize=14)
+ax.set_ylabel("Mean Abnormal Return", fontsize=12)
+ax.set_title("Mean Abnormal Return by Sentiment Group (Market-Adjusted)", fontsize=14)
 ax.legend(fontsize=11)
 ax.grid(True, alpha=0.3)
 ax.axhline(0, color="black", linestyle="--", alpha=0.5)
 ax.set_xticks(abn_windows)
 
 plt.tight_layout()
-plt.savefig("cumulative_abnormal_returns.png", bbox_inches="tight")
+plt.savefig("abnormal_returns_by_horizon.png", bbox_inches="tight")
 plt.show()
 
 # %% [markdown]
@@ -415,7 +418,7 @@ else:
 # ### Findings
 # - Group means, volatilities, and statistical tests are reported above
 # - Box plots show the distribution of returns by sentiment group
-# - CAR plots show cumulative performance after sentiment events
+# - The return charts show the mean return at each horizon, not a running total
 # - t-tests and confidence intervals quantify significance
 #
 # ### Interpretation Notes
